@@ -1,0 +1,26 @@
+[Unit]
+Description=Create the user on the first boot
+ConditionPathExists=!/var/lib/asahi-linux-install/user-created
+After=systemd-user-sessions.service plymouth-quit-wait.service systemd-vconsole-setup.service
+# getty-pre.target is passive: it has to be requested to hold the logins back.
+Wants=getty-pre.target
+Before=getty-pre.target display-manager.service
+# The console on the screen is not ordered after getty-pre.target. Started
+# during the prompts it takes the screen and hangs up this unit's terminal.
+Before=kmsconvt@tty1.service getty@tty1.service
+# Also when the script dies without reaching its own power off.
+FailureAction=poweroff
+
+[Service]
+Type=oneshot
+# No status lines of systemd between the prompts.
+ExecStartPre=/bin/kill -SIGRTMIN+21 1
+ExecStart=/usr/local/sbin/first-boot-user
+ExecStopPost=/bin/kill -SIGRTMIN+20 1
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/console
+TTYReset=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,19 @@
+[Unit]
+Description=Encrypt the root partition on the first boot
+DefaultDependencies=no
+ConditionPathExists=/etc/initrd-release
+# Also when the script dies without reaching its own power off.
+FailureAction=poweroff-force
+After=systemd-udevd.service systemd-udev-trigger.service plymouth-start.service
+Wants=cryptsetup-pre.target
+Before=cryptsetup-pre.target initrd-root-device.target systemd-fsck-root.service sysroot.mount
+# dracut gives up when the root device has not appeared after rd.retry rounds
+# of its main loop. Encrypting a large partition takes longer than that.
+Before=dracut-initqueue.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/first-boot-encrypt
+StandardOutput=journal+console
+StandardError=journal+console

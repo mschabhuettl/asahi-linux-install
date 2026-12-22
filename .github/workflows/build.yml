@@ -1,0 +1,132 @@
+name: Build OS package
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Main builds replace one shared release.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'rolling-release-latest' || format('build-{0}', github.ref) }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          # uuidgen is in uuid-runtime; mount/umount are in mount.
+          # cryptsetup and its libraries are copied from the image, never run here.
+          # btrfs mounting uses the kernel, not a btrfs-progs command.
+          sudo apt-get install -y --no-install-recommends \
+            bash coreutils diffutils findutils grep sed mawk mount util-linux uuid-runtime \
+            unzip zip python3 cpio curl ca-certificates tar gzip sudo perl shellcheck git
+      - name: Build and check assets
+        # ci-build checks every shell script and settings.env before downloading.
+        run: repack/ci-build.sh "$RUNNER_TEMP/asahi-build"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/asahi-build/release/
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+          path: ${{ runner.temp }}/asahi-build/release
+      - name: Publish rolling release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Isolated and started outside the artifact: no file in it is imported.
+          package=$(python3 -I - "$RUNNER_TEMP/asahi-build/release" <<'PY'
+          import hashlib, json, pathlib, re, sys
+          root = pathlib.Path(sys.argv[1])
+          for name in ('installer_data.json', 'SHA256SUMS'):
+              path = root / name
+              if path.is_symlink() or not path.is_file():
+                  sys.exit('Release metadata must be regular files')
+          entry, = json.loads((root / 'installer_data.json').read_text())['os_list']
+          package = entry['package']
+          if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*\.zip', package):
+              sys.exit('Invalid release package name')
+          expected = {package, 'installer_data.json', 'SHA256SUMS'}
+          if {path.name for path in root.iterdir()} != expected:
+              sys.exit('Unexpected release files')
+          if (root / package).is_symlink() or not (root / package).is_file():
+              sys.exit('Release package must be a regular file')
+          checksums = {}
+          for line in (root / 'SHA256SUMS').read_text().splitlines():
+              match = re.fullmatch(r'([0-9a-f]{64})  (.+)', line)
+              if not match or match[2] in checksums:
+                  sys.exit('Invalid release checksums')
+              checksums[match[2]] = match[1]
+          if set(checksums) != {package, 'installer_data.json'}:
+              sys.exit('Unexpected release checksum entries')
+          for name, checksum in checksums.items():
+              digest = hashlib.sha256()
+              with (root / name).open('rb') as asset:
+                  for block in iter(lambda: asset.read(1024 * 1024), b''):
+                      digest.update(block)
+              if digest.hexdigest() != checksum:
+                  sys.exit('Release checksum mismatch: ' + name)
+          print(package)
+          PY
+          )
+          cd "$RUNNER_TEMP/asahi-build/release"
+          {
+            printf 'Commit: %s\n\n' "$GITHUB_SHA"
+            printf 'This software is not provided or supported by the Fedora Project.\n'
+            printf 'Official Fedora software is available at https://fedoraproject.org/.\n\n'
+            printf 'SHA-256 checksums:\n\n```text\n'
+            cat SHA256SUMS
+            printf '```\n'
+          } > "$RUNNER_TEMP/asahi-build/release-notes.md"
+          main_sha=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')
+          if [ "$GITHUB_SHA" != "$main_sha" ]; then
+            echo "Refusing to publish: this build is no longer the main head." >&2
+            exit 1
+          fi
+          # --target only creates a missing tag. Move an existing tag explicitly.
+          if gh api "repos/$GH_REPO/git/ref/tags/latest" --silent; then
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/latest" \
+              -f sha="$GITHUB_SHA" -F force=true --silent
+          else
+            gh api --method POST "repos/$GH_REPO/git/refs" \
+              -f ref=refs/tags/latest -f sha="$GITHUB_SHA" --silent
+          fi
+          if ! gh release view latest > /dev/null 2>&1; then
+            gh release create latest --verify-tag --target "$GITHUB_SHA" \
+              --title "Latest encrypted Minimal package" \
+              --notes-file "$RUNNER_TEMP/asahi-build/release-notes.md" --latest
+          fi
+          gh release upload latest "$package" installer_data.json SHA256SUMS --clobber
+          # A new upstream filename must not leave the previous zip as an asset.
+          gh release view latest --json assets --jq '.assets[].name' |
+            while IFS= read -r asset; do
+              if [ ! -f "$RUNNER_TEMP/asahi-build/release/$asset" ]; then
+                gh release delete-asset latest "$asset" --yes
+              fi
+            done
+          gh release edit latest --latest \
+            --notes-file "$RUNNER_TEMP/asahi-build/release-notes.md"

@@ -1,0 +1,238 @@
+# Packages that configure-system installs on top of the official Minimal
+# image: Fedora Asahi Remix 45 (aarch64) with KDE Plasma, mapped from the Arch
+# profile nb. docs/packages.md has the table behind every line.
+# Names from Fedora, Asahi, fedora-cisco-openh264 and my two font COPR projects.
+# Lines starting with @ are comps groups or environments.
+#
+# --- desktop: KDE Plasma (Arch plasma-meta and kde-*-meta) ---
+# The environment pulls its required groups (core, standard, base-graphical,
+# hardware-support, fonts, input-methods, multimedia, printing, kde-desktop,
+# ...) and its default groups (firefox, kde-apps, kde-media, kde-pim,
+# libreoffice, x86-emulation). The groups below are named explicitly to match
+# the official KDE image definition.
+@kde-desktop-environment
+@kde-apps
+@kde-media
+@firefox
+@libreoffice
+@x86-emulation
+# Arch kde-sdk-meta
+@kde-software-development
+# Arch libreoffice-fresh is the full suite; the group only has the core apps.
+libreoffice-draw
+libreoffice-math
+libreoffice-base
+# The Mac is not used for games: the ones in @kde-apps stay out. A line
+# starting with - excludes a package from the installation.
+-kmahjongg
+-kmines
+-kpat
+# Guest tools for virtual machines, brought by the desktop groups.
+-open-vm-tools
+-open-vm-tools-desktop
+-qemu-guest-agent
+-spice-vdagent
+-hyperv*
+# More from the groups that the Arch profile does not have: KDE Connect (Arch
+# leaves out kde-network-meta for it), the KDE PIM applications, digikam,
+# kdevelop, toolbox, the crash reporter and the input method engines.
+-kde-connect
+-akregator
+-kaddressbook
+-kleopatra
+-kmail
+-kontact
+-korganizer
+-digikam
+-kdevelop
+-toolbox
+-abrt*
+-ibus-anthy
+-ibus-chewing
+-ibus-hangul
+-ibus-libpinyin
+-ibus-m17n
+-ibus-table-chinese-cangjie
+-ibus-typing-booster
+# Members of the Arch metas that the Fedora KDE groups do not bring.
+# plasma-meta
+breeze-gtk
+plasma-firewall-firewalld
+plasma-oxygen
+oxygen-sounds
+kup-backup
+# kde-graphics-meta
+arianna
+kcolorchooser
+kgraphviewer
+kimagemapeditor
+koko
+kruler
+skanlite
+svgpart
+# kde-multimedia-meta
+audex
+audiotube
+juk
+kasts
+kdenlive
+kmix
+kwave
+plasmatube
+# kde-sdk-meta
+kde-dev-utils
+kirigami-gallery
+lokalize
+massif-visualizer
+poxml
+umbrello
+# kde-system-meta
+kcron
+ksystemlog
+# kde-utilities-meta
+francis
+isoimagewriter
+kalk
+kalm
+kbackup
+kclock
+kdf
+keepsecret
+keysmith
+kgpg
+kongress
+krecorder
+kteatime
+ktimer
+ktrip
+kweather
+markdownpart
+sweeper
+yakuake
+#
+# --- KDE image extras (beyond the groups) ---
+mesa-vulkan-drivers
+plymouth-system-theme
+fuse
+kde-l10n
+mediawriter
+fedora-asahi-remix-release-kde-desktop
+openh264
+mozilla-openh264
+# Pulled automatically by asahi-platform-metapackage 0-30 once the system is
+# upgraded; Minimal ships 0-29, which does not trigger on the KDE release.
+asahi-platform-metapackage-desktop
+# Reads and writes the NVRAM of the Mac.
+asahi-nvram
+#
+# --- tools from the Arch profile ---
+tmux
+vim-enhanced
+texinfo
+nvme-cli
+gcc
+gcc-c++
+make
+autoconf
+automake
+libtool
+bison
+flex
+patch
+# The rest of Arch base-devel; Arch debugedit requires the full gdb.
+fakeroot
+debugedit
+groff
+gdb
+dejavu-sans-fonts
+dejavu-serif-fonts
+dejavu-sans-mono-fonts
+xdg-user-dirs
+xorg-x11-server-Xwayland
+thunderbird
+keepassxc
+bluez
+# Fedora 45 retired NetworkManager-vpnc: NetworkManager obsoletes it, so dnf
+# leaves it out without an error. vpnc itself is still there.
+vpnc
+NetworkManager-openconnect
+plasma-nm-openconnect
+nm-connection-editor
+htop
+gimp
+vlc
+gparted
+git
+# Arch gnupg includes scdaemon and gpgsm; Fedora splits them off.
+gnupg2-scdaemon
+gnupg2-smime
+nss-mdns
+qt5-qtwayland
+android-tools
+system-config-printer
+progress
+wodim
+genisoimage
+icedax
+xorriso
+cdrskin
+cdrdao
+dvd+rw-tools
+ccd2iso
+sox
+libcdio
+audiocd-kio
+k3b
+libdvdread
+libdvdnav
+libbluray
+qt6-qtmultimedia
+google-noto-color-emoji-fonts
+tesseract-langpack-eng
+nmap
+bpftool
+lynis
+python3-pyserial
+rpi-imager
+libinput-utils
+unar
+# Wrapper for unrar-free; Arch unrar is the non-free RARLAB tool.
+unrar
+iperf3
+netcat
+ioping
+gdisk
+pdftk-java
+fastfetch
+dialog
+wl-clipboard
+alligator
+angelfish
+falkon
+kdenetwork-filesharing
+kget
+kio-extras
+kio-gdrive
+kdnssd
+konqueror
+konversation
+krdc
+krfb
+ktorrent
+neochat
+tokodon
+java-latest-openjdk
+# Arch jdk-openjdk is the full JDK with javac.
+java-latest-openjdk-devel
+cc65
+# For the local package cache of the Arch profile.
+python3-paramiko
+#
+# --- fonts from my own COPR projects ---
+ttf-meslo-nerd-font-powerlevel10k
+ttf-ms-win11-auto
+#
+# --- zsh ---
+zsh
+zsh-autosuggestions
+zsh-syntax-highlighting
